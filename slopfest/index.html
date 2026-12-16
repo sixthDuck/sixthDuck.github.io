@@ -34,13 +34,22 @@
     <section class="game-panel">
       <div class="panel-top">
         <div class="mode-title"><span class="mode-kicker" id="mode-kicker">DEFENSE SIMULATOR</span><h2 id="mode-title">Frost Fortress</h2></div>
-        <div class="stats" id="stats" aria-live="polite"></div>
+        <div class="panel-tools">
+          <div class="stats" id="stats" aria-live="polite"></div>
+          <div class="tool-buttons">
+            <button class="tool-button" id="chess-view-toggle" type="button" hidden>2D BOARD</button>
+            <button class="tool-button" id="fullscreen-button" type="button">⛶ FULLSCREEN</button>
+            <button class="tool-button" id="music-toggle" type="button" aria-pressed="false">♫ PLAY CAROLS</button>
+          </div>
+        </div>
       </div>
       <div class="game-stage" id="stage">
         <div class="loading" id="loading">PREPARING THE NORTH POLE<span>✦ ✦ ✦</span></div>
         <div class="crosshair" id="crosshair"><i></i><b></b></div>
         <div class="stage-hud" id="stage-hud"></div>
         <div class="toast" id="toast" aria-live="polite"></div>
+        <div class="chess-2d" id="chess-2d" role="grid" aria-label="Chess board" hidden></div>
+        <button class="fullscreen-exit" id="fullscreen-exit" type="button" hidden>EXIT FULLSCREEN ×</button>
       </div>
       <div class="game-footer">
         <p id="instructions">Click an empty snowy tile to place a peppermint turret. Keep the gift lane clear!</p>
