@@ -38,10 +38,6 @@ h1 em { color: var(--red); font-family: "Playfair Display", serif; letter-spacin
 .intro p { max-width: 510px; margin: 15px auto 16px; color: #a7b5bf; font-size: 13px; line-height: 1.7; }
 .mission-line { display: flex; align-items: center; justify-content: center; gap: 11px; color: #a5b6be; font-size: 9px; letter-spacing: .1em; }
 .mission-line span { color: var(--red); font-size: 10px; }
-.featured-photo { width: 222px; margin: 20px auto 0; padding: 6px 6px 8px; border: 1px solid #d6d1c5; background: #f3efe3; box-shadow: 0 9px 24px #0005; color: #39434a; transform: rotate(-2deg); transition: transform .2s ease; }
-.featured-photo:hover { transform: rotate(0) scale(1.03); }
-.featured-photo img { display: block; width: 100%; height: auto; }
-.featured-photo figcaption { padding-top: 7px; text-align: center; font: 8px "DM Mono", monospace; letter-spacing: .08em; }
 .mode-nav { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; margin-bottom: 12px; }
 .mode-tab { display: flex; align-items: center; gap: 12px; min-height: 61px; padding: 11px 14px; border: 1px solid var(--line); border-radius: 5px; background: rgba(21,35,49,.68); color: var(--ink); text-align: left; cursor: pointer; transition: .18s ease; }
 .mode-tab:hover { border-color: rgba(120,226,187,.38); transform: translateY(-1px); }
@@ -73,10 +69,6 @@ h1 em { color: var(--red); font-family: "Playfair Display", serif; letter-spacin
 .game-stage.css-fullscreen canvas { width: 100%; height: 100%; }
 .fullscreen-exit { position: absolute; z-index: 5; top: 12px; right: 12px; padding: 9px 12px; border: 1px solid #ffffff55; border-radius: 3px; background: #142431d9; color: white; cursor: pointer; font: 9px "DM Mono", monospace; }
 .fullscreen-exit[hidden] { display: none; }
-.stage-photo { position: absolute; z-index: 2; right: 14px; bottom: 12px; width: clamp(90px, 17%, 140px); margin: 0; padding: 4px 4px 17px; background: #f3efe3; box-shadow: 0 5px 16px #07111a99; color: #39434a; transform: rotate(3deg); pointer-events: none; }
-.stage-photo img { display: block; width: 100%; height: auto; }
-.stage-photo figcaption { position: absolute; right: 4px; bottom: 4px; left: 4px; text-align: center; font: 7px "DM Mono", monospace; letter-spacing: .09em; }
-.game-stage.chess-2d-mode .stage-photo { display: none; }
 .game-stage.chess-2d-mode { display: grid; place-items: center; background: radial-gradient(ellipse at center, #314750, #15232e 78%); }
 .game-stage.chess-2d-mode canvas { display: none; }
 .chess-2d { width: min(76vw, 390px); max-width: calc(100% - 36px); aspect-ratio: 1; display: grid; grid-template-columns: repeat(8, 1fr); grid-template-rows: repeat(8, 1fr); border: 5px solid #c6a665; border-radius: 3px; box-shadow: 0 12px 38px #0008; }

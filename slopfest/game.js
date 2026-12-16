@@ -27,6 +27,7 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color("#b5d3d9");
 scene.fog = new THREE.Fog("#c8dce0", 22, 52);
 const camera = new THREE.PerspectiveCamera(54, 1, 0.1, 120);
+scene.add(camera);
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 renderer.shadowMap.enabled = true;
@@ -67,7 +68,6 @@ let musicMelody = [];
 let musicPlaying = false;
 let musicStarting = false;
 let chessView2d = false;
-let typedSecret = "";
 const keys = new Set();
 const mouse = { locked: false, yaw: Math.PI, pitch: 0 };
 
@@ -410,9 +410,16 @@ function clearFpsWeapon() {
     fpsWeapon = null;
   }
   for (const effect of [...(modeState?.tracers || []), ...(modeState?.sparks || [])]) {
-    scene.remove(effect.mesh);
-    effect.mesh.geometry.dispose();
-    effect.mesh.material.dispose();
+    scene.remove(effect.streak || effect.mesh);
+    if (effect.streak) {
+      for (const mesh of [effect.glow, effect.core]) {
+        mesh.geometry.dispose();
+        mesh.material.dispose();
+      }
+    } else {
+      effect.mesh.geometry.dispose();
+      effect.mesh.material.dispose();
+    }
   }
 }
 function createFpsWeapon() {
@@ -432,6 +439,7 @@ function createFpsWeapon() {
     const mesh = new THREE.Mesh(geometry, material);
     mesh.position.set(...position);
     mesh.rotation.set(...rotation);
+    mesh.renderOrder = 10;
     parent.add(mesh);
     return mesh;
   };
@@ -564,16 +572,36 @@ function playShotSound() {
   thumpOscillator.stop(now + .17);
 }
 function createShotTracer(origin, direction, distance) {
-  const length = Math.max(.08, Math.min(1.35, distance));
-  const mesh = new THREE.Mesh(
-    new THREE.CylinderGeometry(.009, .004, 1, 6),
-    new THREE.MeshBasicMaterial({ color: "#fff2ad", transparent: true, opacity: .95, depthWrite: false })
+  const streak = new THREE.Group();
+  const glow = new THREE.Mesh(
+    new THREE.CylinderGeometry(.055, .025, 1, 8),
+    new THREE.MeshBasicMaterial({
+      color: "#ff9d35",
+      transparent: true,
+      opacity: .85,
+      blending: THREE.AdditiveBlending,
+      depthTest: false,
+      depthWrite: false,
+      toneMapped: false
+    })
   );
-  mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction);
-  mesh.scale.y = length;
-  mesh.position.copy(origin).addScaledVector(direction, length / 2);
-  scene.add(mesh);
-  modeState.tracers.push({ mesh, origin: origin.clone(), direction: direction.clone(), distance, elapsed: 0, length });
+  const core = new THREE.Mesh(
+    new THREE.CylinderGeometry(.022, .012, 1, 8),
+    new THREE.MeshBasicMaterial({
+      color: "#fff4b0",
+      transparent: true,
+      opacity: 1,
+      blending: THREE.AdditiveBlending,
+      depthTest: false,
+      depthWrite: false,
+      toneMapped: false
+    })
+  );
+  streak.add(glow, core);
+  streak.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction);
+  streak.renderOrder = 20;
+  scene.add(streak);
+  modeState.tracers.push({ streak, glow, core, origin: origin.clone(), direction: direction.clone(), distance, elapsed: 0 });
 }
 function createShotSparks(point, color) {
   const material = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 1 });
@@ -589,15 +617,23 @@ function updateShotEffects(dt) {
   for (let i = modeState.tracers.length - 1; i >= 0; i--) {
     const tracer = modeState.tracers[i];
     tracer.elapsed += dt;
-    const head = Math.min(tracer.distance, tracer.elapsed * 72);
-    const segmentLength = Math.min(tracer.length, head + .035);
-    tracer.mesh.position.copy(tracer.origin).addScaledVector(tracer.direction, Math.max(0, head - segmentLength / 2));
-    tracer.mesh.scale.y = segmentLength;
-    tracer.mesh.material.opacity = Math.max(0, 1 - tracer.elapsed * 4);
-    if (head >= tracer.distance || tracer.elapsed > .34) {
-      scene.remove(tracer.mesh);
-      tracer.mesh.geometry.dispose();
-      tracer.mesh.material.dispose();
+    const speed = 90;
+    const segmentLength = Math.min(3.6, tracer.distance);
+    const head = Math.min(tracer.distance, tracer.elapsed * speed);
+    const tail = Math.max(0, head - segmentLength);
+    const visibleLength = Math.max(.06, head - tail);
+    const completedAt = tracer.distance / speed;
+    const fade = Math.max(0, 1 - Math.max(0, tracer.elapsed - completedAt) / .16);
+    tracer.streak.position.copy(tracer.origin).addScaledVector(tracer.direction, (tail + visibleLength / 2));
+    tracer.streak.scale.y = visibleLength;
+    tracer.glow.material.opacity = .85 * fade;
+    tracer.core.material.opacity = fade;
+    if (tracer.elapsed > completedAt + .16) {
+      scene.remove(tracer.streak);
+      for (const mesh of [tracer.glow, tracer.core]) {
+        mesh.geometry.dispose();
+        mesh.material.dispose();
+      }
       modeState.tracers.splice(i, 1);
     }
   }
@@ -1213,18 +1249,6 @@ document.addEventListener("mousemove", event => {
 });
 document.addEventListener("keydown", event => {
   if (event.code === "Escape" && stage.classList.contains("css-fullscreen")) exitGameFullscreen();
-  if (!document.querySelector(".featured-photo").hidden) {
-    typedSecret = "";
-  } else if (event.key.length === 1 && /^[a-z]$/i.test(event.key)) {
-    typedSecret = (typedSecret + event.key.toLowerCase()).slice(-5);
-    if (typedSecret === "roger") {
-      document.querySelectorAll(".secret-photo").forEach(photo => { photo.hidden = false; });
-      toast("Field report unlocked!");
-      typedSecret = "";
-    }
-  } else {
-    typedSecret = "";
-  }
   keys.add(event.code);
   if (mode === "fps" && ["KeyW", "KeyA", "KeyS", "KeyD", "Space"].includes(event.code)) event.preventDefault();
 });
