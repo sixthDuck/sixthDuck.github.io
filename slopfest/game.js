@@ -18,10 +18,19 @@ const hud = document.querySelector("#stage-hud");
 const crosshair = document.querySelector("#crosshair");
 const toastEl = document.querySelector("#toast");
 const chess2dEl = document.querySelector("#chess-2d");
-const chessViewToggle = document.querySelector("#chess-view-toggle");
+const defense2dEl = document.querySelector("#defense-2d");
+const viewToggle = document.querySelector("#view-toggle");
 const fullscreenButton = document.querySelector("#fullscreen-button");
 const fullscreenExit = document.querySelector("#fullscreen-exit");
 const musicToggle = document.querySelector("#music-toggle");
+const fpsHud = document.querySelector("#fps-hud");
+const fpsHealthValue = document.querySelector("#fps-health-value");
+const fpsHealthFill = document.querySelector("#fps-health-fill");
+const fpsWaveLabel = document.querySelector("#fps-wave-label");
+const fpsWaveProgress = document.querySelector("#fps-wave-progress");
+const fpsAmmo = document.querySelector("#fps-ammo");
+const fpsReload = document.querySelector("#fps-reload");
+const fpsReloadFill = document.querySelector("#fps-reload-fill");
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color("#b5d3d9");
@@ -67,7 +76,10 @@ let musicStep = 0;
 let musicMelody = [];
 let musicPlaying = false;
 let musicStarting = false;
-let chessView2d = false;
+let view2d = false;
+let chessAiTimer;
+let chessAiThinking = false;
+let fpsStructures = [];
 const keys = new Set();
 const mouse = { locked: false, yaw: Math.PI, pitch: 0 };
 
@@ -141,7 +153,8 @@ const mats = {
   gold: new THREE.MeshStandardMaterial({ color: "#e5bd69", metalness: .35, roughness: .42 }),
   ice: new THREE.MeshStandardMaterial({ color: "#9bd8e1", roughness: .22, metalness: .14 }),
   black: new THREE.MeshStandardMaterial({ color: "#17262d", roughness: .55 }),
-  candy: new THREE.MeshStandardMaterial({ color: "#d84c4a", roughness: .45 })
+  candy: new THREE.MeshStandardMaterial({ color: "#d84c4a", roughness: .45 }),
+  health: new THREE.MeshBasicMaterial({ color: "#79e3a8" })
 };
 
 function addMesh(geometry, material, position, parent = world) {
@@ -188,17 +201,69 @@ function addTree(x, z, scale = 1) {
     orb.castShadow = false;
   }
 }
+function addCandyCane(x, z, scale = 1) {
+  const group = new THREE.Group();
+  group.position.set(x, 0, z);
+  group.scale.setScalar(scale);
+  world.add(group);
+  const path = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, .08, 0),
+    new THREE.Vector3(0, 1.15, 0),
+    new THREE.Vector3(0, 1.55, 0),
+    new THREE.Vector3(.12, 1.78, 0),
+    new THREE.Vector3(.35, 1.78, 0),
+    new THREE.Vector3(.52, 1.6, 0),
+    new THREE.Vector3(.52, 1.35, 0)
+  ]);
+  addMesh(new THREE.TubeGeometry(path, 36, .095, 8, false), mats.white, { x: 0, y: 0, z: 0 }, group);
+  const stripePoints = [];
+  for (let i = 0; i <= 160; i++) {
+    const t = i / 160;
+    const y = .14 + t * 1.17;
+    const angle = t * Math.PI * 2 * 5.5;
+    stripePoints.push(new THREE.Vector3(Math.cos(angle) * .096, y, Math.sin(angle) * .096));
+  }
+  const stripe = new THREE.CatmullRomCurve3(stripePoints);
+  addMesh(new THREE.TubeGeometry(stripe, 160, .022, 5, false), mats.candy, { x: 0, y: 0, z: 0 }, group);
+  fpsStructures.push({ x, z, radius: .3 * scale });
+}
+function addFpsHouse(x, z, scale = 1) {
+  const group = new THREE.Group();
+  group.position.set(x, 0, z);
+  group.scale.setScalar(scale);
+  world.add(group);
+  addMesh(new THREE.BoxGeometry(4.4, 3.1, 3.8), mats.wood, { x: 0, y: 1.55, z: 0 }, group);
+  addMesh(new THREE.BoxGeometry(1.05, 2.05, .12), mats.red, { x: 0, y: 1.05, z: 1.96 }, group);
+  addMesh(new THREE.SphereGeometry(.07, 8, 8), mats.gold, { x: .34, y: 1.1, z: 2.05 }, group);
+  for (const windowX of [-1.35, 1.35]) {
+    addMesh(new THREE.BoxGeometry(.78, .82, .13), mats.ice, { x: windowX, y: 2, z: 1.96 }, group);
+    addMesh(new THREE.BoxGeometry(.09, .9, .16), mats.white, { x: windowX, y: 2, z: 2.04 }, group);
+    addMesh(new THREE.BoxGeometry(.85, .09, .16), mats.white, { x: windowX, y: 2, z: 2.04 }, group);
+  }
+  const leftRoof = addMesh(new THREE.BoxGeometry(2.8, .28, 4.7), mats.red, { x: -1.02, y: 3.25, z: 0 }, group);
+  leftRoof.rotation.z = -.63;
+  const rightRoof = addMesh(new THREE.BoxGeometry(2.8, .28, 4.7), mats.red, { x: 1.02, y: 3.25, z: 0 }, group);
+  rightRoof.rotation.z = .63;
+  const snowCapLeft = addMesh(new THREE.BoxGeometry(2.84, .16, 4.75), mats.white, { x: -1.08, y: 3.43, z: 0 }, group);
+  snowCapLeft.rotation.z = -.63;
+  const snowCapRight = addMesh(new THREE.BoxGeometry(2.84, .16, 4.75), mats.white, { x: 1.08, y: 3.43, z: 0 }, group);
+  snowCapRight.rotation.z = .63;
+  addMesh(new THREE.BoxGeometry(.65, 1.35, .7), mats.wood, { x: 1.35, y: 4, z: -.7 }, group);
+  addMesh(new THREE.BoxGeometry(.78, .16, .82), mats.white, { x: 1.35, y: 4.72, z: -.7 }, group);
+  addMesh(new THREE.BoxGeometry(5.2, .2, 4.5), mats.white, { x: 0, y: .12, z: .1 }, group);
+  fpsStructures.push({ x, z, halfWidth: 2.5 * scale, halfDepth: 2.3 * scale });
+}
 function addSnowfall() {
-  const count = 260;
+  const count = 420;
   const positions = new Float32Array(count * 3);
   for (let i = 0; i < count; i++) {
-    positions[i * 3] = (Math.random() - .5) * 32;
-    positions[i * 3 + 1] = Math.random() * 12;
-    positions[i * 3 + 2] = (Math.random() - .5) * 30;
+    positions[i * 3] = (Math.random() - .5) * 48;
+    positions[i * 3 + 1] = Math.random() * 18;
+    positions[i * 3 + 2] = (Math.random() - .5) * 48;
   }
   const geom = new THREE.BufferGeometry();
   geom.setAttribute("position", new THREE.BufferAttribute(positions, 3));
-  const material = new THREE.PointsMaterial({ color: "#ffffff", size: .075, transparent: true, opacity: .8 });
+  const material = new THREE.PointsMaterial({ color: "#ffffff", size: .12, transparent: true, opacity: .82 });
   snow = new THREE.Points(geom, material);
   scene.add(snow);
 }
@@ -238,19 +303,143 @@ function setAction(label, fn) {
 function setMode(nextMode) {
   if (mouse.locked) document.exitPointerLock();
   mode = nextMode;
-  setChessView(false);
-  chessViewToggle.hidden = mode !== "chess";
+  set2DView(false);
+  viewToggle.hidden = mode === "fps";
   document.querySelectorAll(".mode-tab").forEach(tab => tab.classList.toggle("active", tab.dataset.mode === mode));
   crosshair.classList.toggle("visible", mode === "fps");
   document.querySelector("#stage").classList.toggle("fps-mode", mode === "fps");
+  fpsHud.hidden = mode !== "fps";
   if (mode === "defense") setupDefense();
   if (mode === "fps") setupFps();
   if (mode === "chess") setupChess();
 }
 
+function set2DView(enabled) {
+  view2d = enabled && (mode === "defense" || mode === "chess");
+  const defenseView = view2d && mode === "defense";
+  const chessView = view2d && mode === "chess";
+  defense2dEl.hidden = !defenseView;
+  chess2dEl.hidden = !chessView;
+  stage.classList.toggle("defense-2d-mode", defenseView);
+  stage.classList.toggle("chess-2d-mode", chessView);
+  viewToggle.hidden = mode === "fps";
+  viewToggle.textContent = view2d ? "3D VIEW" : "2D VIEW";
+  viewToggle.setAttribute("aria-label", view2d ? "Switch to 3D view" : "Switch to 2D view");
+  if (defenseView) drawDefense2D();
+}
+
+function defenseMapTransform(width, height) {
+  const scale = Math.min((width - 32) / 24, (height - 32) / 14);
+  return {
+    scale,
+    x0: (width - 24 * scale) / 2,
+    y0: (height - 14 * scale) / 2,
+    point(x, z) {
+      return { x: this.x0 + (x + 12) * this.scale, y: this.y0 + (7 - z) * this.scale };
+    }
+  };
+}
+function drawDefense2D() {
+  if (defense2dEl.hidden || !modeState) return;
+  const width = Math.max(1, defense2dEl.clientWidth);
+  const height = Math.max(1, defense2dEl.clientHeight);
+  const ratio = Math.min(window.devicePixelRatio || 1, 2);
+  if (defense2dEl.width !== Math.round(width * ratio) || defense2dEl.height !== Math.round(height * ratio)) {
+    defense2dEl.width = Math.round(width * ratio);
+    defense2dEl.height = Math.round(height * ratio);
+  }
+  const ctx = defense2dEl.getContext("2d");
+  ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+  ctx.clearRect(0, 0, width, height);
+  const map = defenseMapTransform(width, height);
+  const topLeft = map.point(-12, 7);
+  const fieldWidth = 24 * map.scale;
+  const fieldHeight = 14 * map.scale;
+
+  const background = ctx.createLinearGradient(0, topLeft.y, 0, topLeft.y + fieldHeight);
+  background.addColorStop(0, "#e9f2ee");
+  background.addColorStop(1, "#b8d2d3");
+  ctx.fillStyle = background;
+  ctx.fillRect(topLeft.x, topLeft.y, fieldWidth, fieldHeight);
+  ctx.strokeStyle = "#ffffff66";
+  ctx.lineWidth = 1;
+  for (let x = -12; x <= 12; x += 2) {
+    const a = map.point(x, 7), b = map.point(x, -7);
+    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+  }
+  for (let z = -6; z <= 6; z += 2) {
+    const a = map.point(-12, z), b = map.point(12, z);
+    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+  }
+  ctx.fillStyle = "#ffffff88";
+  for (let i = 0; i < 90; i++) {
+    const x = topLeft.x + (i * 71 % Math.max(1, fieldWidth));
+    const y = topLeft.y + (i * 47 % Math.max(1, fieldHeight));
+    ctx.beginPath(); ctx.arc(x, y, i % 3 === 0 ? 1.6 : 1, 0, Math.PI * 2); ctx.fill();
+  }
+
+  const laneA = map.point(-9, 0), laneB = map.point(9, 0);
+  ctx.strokeStyle = "#8b674b";
+  ctx.lineWidth = map.scale * 2;
+  ctx.lineCap = "round";
+  ctx.beginPath(); ctx.moveTo(laneA.x, laneA.y); ctx.lineTo(laneB.x, laneB.y); ctx.stroke();
+  ctx.strokeStyle = "#e9d8bd";
+  ctx.lineWidth = map.scale * 1.75;
+  ctx.setLineDash([map.scale * .55, map.scale * .22]);
+  ctx.beginPath(); ctx.moveTo(laneA.x, laneA.y); ctx.lineTo(laneB.x, laneB.y); ctx.stroke();
+  ctx.setLineDash([]);
+
+  const treePositions = [];
+  for (const x of [-9, 9]) for (const z of [-5, -4, 4, 5]) treePositions.push([x, z]);
+  for (const x of [-6, -2, 2, 6]) for (const z of [-4, 4]) treePositions.push([x, z]);
+  for (const [x, z] of treePositions) {
+    const p = map.point(x, z), radius = map.scale * .48;
+    ctx.fillStyle = "#674c39";
+    ctx.fillRect(p.x - radius * .18, p.y, radius * .36, radius * .85);
+    ctx.fillStyle = "#1c5947";
+    ctx.beginPath(); ctx.arc(p.x, p.y - radius * .3, radius, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#66a17e";
+    ctx.beginPath(); ctx.arc(p.x - radius * .23, p.y - radius * .46, radius * .48, 0, Math.PI * 2); ctx.fill();
+  }
+
+  for (const tower of modeState.towers) {
+    const p = map.point(tower.x, tower.z);
+    ctx.fillStyle = "#b98c43";
+    ctx.beginPath(); ctx.arc(p.x, p.y, map.scale * .48, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#d94e49";
+    ctx.beginPath(); ctx.arc(p.x, p.y - map.scale * .12, map.scale * .32, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#f6f0dc";
+    ctx.beginPath(); ctx.arc(p.x, p.y - map.scale * .27, map.scale * .2, 0, Math.PI * 2); ctx.fill();
+  }
+
+  for (const projectile of modeState.projectiles || []) {
+    const p = map.point(projectile.ball.position.x, projectile.ball.position.z);
+    ctx.fillStyle = "#d84c4a";
+    ctx.beginPath(); ctx.arc(p.x, p.y, Math.max(2, map.scale * .13), 0, Math.PI * 2); ctx.fill();
+  }
+  for (const enemy of modeState.enemies) {
+    const p = map.point(enemy.group.position.x, enemy.group.position.z);
+    const radius = map.scale * .34;
+    ctx.fillStyle = "#f8f6e8";
+    ctx.beginPath(); ctx.arc(p.x, p.y, radius, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#2a3835";
+    ctx.beginPath(); ctx.arc(p.x - radius * .3, p.y - radius * .1, Math.max(1.3, radius * .1), 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(p.x + radius * .3, p.y - radius * .1, Math.max(1.3, radius * .1), 0, Math.PI * 2); ctx.fill();
+    const barWidth = map.scale * .8;
+    ctx.fillStyle = "#452e30";
+    ctx.fillRect(p.x - barWidth / 2, p.y - radius - 7, barWidth, 4);
+    ctx.fillStyle = "#7de0a5";
+    ctx.fillRect(p.x - barWidth / 2, p.y - radius - 7, barWidth * Math.max(0, enemy.health / enemy.max), 4);
+  }
+  ctx.strokeStyle = "#ffffffcc";
+  ctx.lineWidth = 2;
+  ctx.strokeRect(topLeft.x, topLeft.y, fieldWidth, fieldHeight);
+}
+
 function setupDefense() {
   clearFpsWeapon();
   fpsRocks = [];
+  fpsStructures = [];
   disposeWorld();
   modeState = { coins: 120, lives: 10, wave: 0, active: false, spawned: 0, enemies: [], towers: [], spawnClock: 0, selected: null };
   titleEl.textContent = "Frost Fortress";
@@ -276,10 +465,12 @@ function setupDefense() {
   }
   setCamera({ x: 0, y: 15, z: 16 }, { x: 0, y: 0, z: 0 });
   updateStatsDefense();
+  set2DView(true);
 }
 function updateStatsDefense() {
   setStats([["WAVE", modeState.wave], ["COCOA", modeState.coins, true], ["LIVES", modeState.lives]]);
   updateHud(modeState.active ? `WAVE ${modeState.wave}  /  ${modeState.enemies.length} INTRUDERS` : "BUILD PHASE  /  PEPPERMINT TURRET: 60 COCOA");
+  drawDefense2D();
 }
 function startWave() {
   if (mode !== "defense" || modeState.active) return;
@@ -493,15 +684,24 @@ function setupFps() {
   clearFpsWeapon();
   disposeWorld();
   fpsRocks = [];
-  modeState = { health: 100, score: 0, enemies: [], spawnClock: .7, elapsed: 0, wave: 1, tracers: [], sparks: [] };
+  fpsStructures = [];
+  modeState = {
+    health: 100, score: 0, enemies: [], spawnClock: 0, elapsed: 0, wave: 0,
+    waveActive: false, spawned: 0, waveTotal: 0, tracers: [], sparks: [],
+    magazineSize: 8, ammo: 8, reserve: 56, reloading: false, reloadElapsed: 0, reloadDuration: 1.35
+  };
   titleEl.textContent = "Blizzard Blaster";
   kickerEl.textContent = "FIRST-PERSON ACTION";
-  instructionEl.textContent = "WASD to move · mouse to aim · click to fire · ESC to release the mouse.";
+  instructionEl.textContent = "WASD to move · mouse to aim · click to fire · R to reload · survive each wave.";
   updateStatsFps();
-  updateHud("WASD MOVE  /  CLICK TO FIRE  /  ESC TO RELEASE");
-  setAction("ENTER THE BLIZZARD", () => renderer.domElement.requestPointerLock());
+  updateHud("WASD MOVE  /  CLICK TO FIRE  /  R RELOAD");
+  fpsHud.hidden = false;
+  set2DView(false);
+  setAction("START WAVE", startFpsWave);
   addGround(36);
   for (const [x, z, s] of [[-10,-9,1.4],[-8,10,1.3],[10,-7,1.3],[9,9,1.5],[-3,-12,1],[4,12,1.2],[-13,0,1.1],[13,1,1.1]]) addTree(x, z, s);
+  addFpsHouse(-1, 14.2, .88);
+  for (const [x, z] of [[-12,-6],[12,-6],[-12,6],[12,6]]) addCandyCane(x, z, .85);
   for (let i = 0; i < 8; i++) {
     const x = Math.sin(i * 5.1) * 10;
     const z = Math.cos(i * 7.3) * 10;
@@ -513,9 +713,50 @@ function setupFps() {
   mouse.pitch = 0;
   setCamera({ x: 0, y: 1.7, z: 6 }, { x: 0, y: 1.7, z: 5 });
   createFpsWeapon();
+  renderFpsHud();
+}
+function startFpsWave() {
+  if (mode !== "fps" || !modeState || modeState.health <= 0 || modeState.waveActive) return;
+  modeState.wave++;
+  modeState.waveActive = true;
+  modeState.spawned = 0;
+  modeState.waveTotal = 5 + modeState.wave * 2;
+  modeState.spawnClock = .45;
+  setAction("WAVE IN PROGRESS", () => {});
+  updateHud(`WAVE ${modeState.wave}  /  BLIZZARD INCOMING`);
+  renderFpsHud();
+  toast(`Wave ${modeState.wave} incoming!`);
+}
+function renderFpsHud() {
+  if (!modeState) return;
+  const healthRatio = THREE.MathUtils.clamp(modeState.health / 100, 0, 1);
+  fpsHealthValue.textContent = `${Math.ceil(modeState.health)}%`;
+  fpsHealthFill.style.width = `${healthRatio * 100}%`;
+  fpsHealthFill.classList.toggle("low", healthRatio <= .3);
+  fpsWaveLabel.textContent = modeState.wave ? `WAVE ${modeState.wave}` : "READY";
+  fpsWaveProgress.textContent = modeState.waveActive
+    ? `INTRUDERS ${modeState.spawned} / ${modeState.waveTotal}`
+    : modeState.health <= 0 ? "MISSION FAILED"
+      : modeState.wave ? `WAVE ${modeState.wave} CLEARED`
+        : "READY FOR WAVE 1";
+  fpsAmmo.textContent = modeState.reloading
+    ? "RELOADING..."
+    : `${modeState.ammo} / ${modeState.reserve}`;
+  fpsReloadFill.style.width = modeState.reloading
+    ? `${Math.min(1, modeState.reloadElapsed / modeState.reloadDuration) * 100}%`
+    : "0%";
+  fpsReload.disabled = modeState.reloading || modeState.reserve <= 0 || modeState.ammo >= modeState.magazineSize;
+  updateStatsFps();
+}
+function startFpsReload() {
+  if (!modeState || mode !== "fps" || modeState.health <= 0 || modeState.reloading ||
+      modeState.reserve <= 0 || modeState.ammo >= modeState.magazineSize) return;
+  modeState.reloading = true;
+  modeState.reloadElapsed = 0;
+  renderFpsHud();
 }
 function updateStatsFps() {
-  setStats([["SCORE", modeState.score, true], ["HEALTH", `${Math.max(0, modeState.health)}%`], ["THREATS", modeState.enemies.length]]);
+  setStats([["WAVE", modeState.wave], ["SCORE", modeState.score, true], ["HEALTH", `${Math.max(0, modeState.health)}%`]]);
 }
 function spawnFpsEnemy() {
   const group = new THREE.Group();
@@ -529,8 +770,11 @@ function spawnFpsEnemy() {
   addMesh(new THREE.BoxGeometry(.78, .16, .64), mats.red, { x: 0, y: .96, z: 0 }, group);
   addMesh(new THREE.CylinderGeometry(.07, .1, .34, 8), mats.wood, { x: -.2, y: .35, z: -.33 }, group).rotation.x = Math.PI / 2;
   addMesh(new THREE.CylinderGeometry(.07, .1, .34, 8), mats.wood, { x: .2, y: .35, z: -.33 }, group).rotation.x = Math.PI / 2;
+  const maxHealth = 1 + Math.floor((modeState.wave - 1) / 3);
+  addMesh(new THREE.BoxGeometry(.8, .075, .05), mats.black, { x: 0, y: 1.9, z: 0 }, group);
+  const healthBar = addMesh(new THREE.BoxGeometry(.72, .045, .06), mats.health, { x: 0, y: 1.9, z: -.035 }, group);
   world.add(group);
-  modeState.enemies.push({ group, health: 1, speed: .7 + Math.random() * .35 });
+  modeState.enemies.push({ group, health: maxHealth, maxHealth, healthBar, speed: .7 + Math.random() * .35 + modeState.wave * .035 });
 }
 function getAudioContext() {
   const AudioContextType = window.AudioContext || window.webkitAudioContext;
@@ -763,6 +1007,15 @@ function stopCarols() {
 function shootFps() {
   if (!modeState || mode !== "fps") return;
   if (modeState.health <= 0) return;
+  if (!modeState.waveActive) return;
+  if (modeState.reloading) return;
+  if (modeState.ammo <= 0) {
+    startFpsReload();
+    toast("Magazine empty — reloading.");
+    return;
+  }
+  modeState.ammo--;
+  renderFpsHud();
   const direction = new THREE.Vector3();
   camera.getWorldDirection(direction);
   raycaster.set(camera.position, direction);
@@ -788,22 +1041,39 @@ function shootFps() {
   if (hit && !fpsRocks.some(rock => rock.mesh === hit.object)) {
     const enemy = modeState.enemies.find(e => e.group === hit.object.parent);
     if (enemy) {
-      world.remove(enemy.group);
-      modeState.enemies.splice(modeState.enemies.indexOf(enemy), 1);
-      modeState.score += 100;
-      toast("Snow gremlin iced! +100");
-      updateStatsFps();
+      enemy.health--;
+      const ratio = THREE.MathUtils.clamp(enemy.health / enemy.maxHealth, 0, 1);
+      enemy.healthBar.scale.x = ratio;
+      enemy.healthBar.position.x = -.36 * (1 - ratio);
+      if (enemy.health <= 0) {
+        world.remove(enemy.group);
+        modeState.enemies.splice(modeState.enemies.indexOf(enemy), 1);
+        modeState.score += 100;
+        toast("Snow gremlin iced! +100");
+      }
+      renderFpsHud();
     }
   }
 }
 function updateFps(dt) {
   modeState.elapsed += dt;
   modeState.cameraKick = Math.max(0, (modeState.cameraKick || 0) - dt * 1.7);
-  if (modeState.health > 0) {
+  if (modeState.reloading) {
+    modeState.reloadElapsed += dt;
+    if (modeState.reloadElapsed >= modeState.reloadDuration) {
+      const rounds = Math.min(modeState.magazineSize - modeState.ammo, modeState.reserve);
+      modeState.ammo += rounds;
+      modeState.reserve -= rounds;
+      modeState.reloading = false;
+      toast("Reloaded.");
+    }
+  }
+  if (modeState.health > 0 && modeState.waveActive) {
     modeState.spawnClock -= dt;
-    if (modeState.spawnClock <= 0 && modeState.enemies.length < 9) {
+    if (modeState.spawned < modeState.waveTotal && modeState.enemies.length < Math.min(3 + modeState.wave, 8) && modeState.spawnClock <= 0) {
       spawnFpsEnemy();
-      modeState.spawnClock = Math.max(1.05, 3.4 - modeState.elapsed * .025);
+      modeState.spawned++;
+      modeState.spawnClock = Math.max(.42, 1.15 - modeState.wave * .035);
     }
   }
   if (mouse.locked) {
@@ -816,11 +1086,18 @@ function updateFps(dt) {
     if (keys.has("KeyA")) move.sub(right);
     if (move.lengthSq()) {
       move.normalize().multiplyScalar(5.5 * dt);
-      const collidesWithRock = (x, z) => fpsRocks.some(rock => Math.hypot(x - rock.x, z - rock.z) < rock.radius + .38);
+      const collidesAt = (x, z) => fpsRocks.some(rock => Math.hypot(x - rock.x, z - rock.z) < rock.radius + .38) ||
+        fpsStructures.some(structure => {
+          if ("halfWidth" in structure) {
+            return Math.abs(x - structure.x) < structure.halfWidth + .4 &&
+              Math.abs(z - structure.z) < structure.halfDepth + .4;
+          }
+          return Math.hypot(x - structure.x, z - structure.z) < structure.radius + .38;
+        });
       const nextX = THREE.MathUtils.clamp(camera.position.x + move.x, -15, 15);
       const nextZ = THREE.MathUtils.clamp(camera.position.z + move.z, -15, 15);
-      if (!collidesWithRock(nextX, camera.position.z)) camera.position.x = nextX;
-      if (!collidesWithRock(camera.position.x, nextZ)) camera.position.z = nextZ;
+      if (!collidesAt(nextX, camera.position.z)) camera.position.x = nextX;
+      if (!collidesAt(camera.position.x, nextZ)) camera.position.z = nextZ;
     }
     camera.position.y = 1.7;
     camera.rotation.order = "YXZ";
@@ -828,15 +1105,17 @@ function updateFps(dt) {
     camera.rotation.x = mouse.pitch - modeState.cameraKick;
   }
   for (let i = modeState.enemies.length - 1; i >= 0; i--) {
+    if (modeState.health <= 0) break;
     const enemy = modeState.enemies[i];
     const target = new THREE.Vector3(camera.position.x, 0, camera.position.z);
     const delta = target.sub(enemy.group.position);
     if (delta.length() < .9) {
-      modeState.health -= 12;
+      modeState.health = Math.max(0, modeState.health - 12);
       world.remove(enemy.group);
       modeState.enemies.splice(i, 1);
       if (modeState.health <= 0) {
         modeState.health = 0;
+        modeState.waveActive = false;
         setAction("TRY AGAIN", setupFps);
         toast("The gremlins got you. Reset to fight again.");
       }
@@ -847,8 +1126,15 @@ function updateFps(dt) {
       enemy.group.position.y = Math.abs(Math.sin(clock.elapsedTime * 5 + i)) * .09;
     }
   }
+  if (modeState.waveActive && modeState.spawned >= modeState.waveTotal && modeState.enemies.length === 0) {
+    modeState.waveActive = false;
+    modeState.health = Math.min(100, modeState.health + 8);
+    modeState.reserve += 8;
+    setAction(`START WAVE ${modeState.wave + 1}`, startFpsWave);
+    toast(`Wave ${modeState.wave} cleared! +8 health and ammo.`);
+  }
   updateShotEffects(dt);
-  updateStatsFps();
+  renderFpsHud();
 }
 
 const files = [
@@ -860,13 +1146,6 @@ const chessGlyphs = {
   white: { king: "♔", queen: "♕", rook: "♖", bishop: "♗", knight: "♘", pawn: "♙" },
   black: { king: "♚", queen: "♛", rook: "♜", bishop: "♝", knight: "♞", pawn: "♟" }
 };
-function setChessView(enabled) {
-  chessView2d = enabled && mode === "chess";
-  chess2dEl.hidden = !chessView2d;
-  stage.classList.toggle("chess-2d-mode", chessView2d);
-  chessViewToggle.textContent = chessView2d ? "3D VIEW" : "2D BOARD";
-  chessViewToggle.setAttribute("aria-label", chessView2d ? "Switch to 3D chess view" : "Switch to 2D chess board");
-}
 function updateChessBoard2D() {
   if (!chessBoard) return;
   const cells = [];
@@ -891,8 +1170,11 @@ function updateChessBoard2D() {
 function setupChess() {
   clearFpsWeapon();
   fpsRocks = [];
+  fpsStructures = [];
   disposeWorld();
   mode = "chess";
+  clearTimeout(chessAiTimer);
+  chessAiThinking = false;
   chessBoard = Array.from({ length: 8 }, () => Array(8).fill(null));
   chessMeshes = new Map();
   chessSelection = null;
@@ -902,7 +1184,7 @@ function setupChess() {
   chessOver = false;
   titleEl.textContent = "Checkmate & Mistletoe";
   kickerEl.textContent = "HOLIDAY CHESS";
-  instructionEl.textContent = "White moves first. Select one of your pieces, then a glowing square. Pawns promote to queens.";
+  instructionEl.textContent = "Play White against the computer. Select a piece, then a glowing square. Pawns promote to queens.";
   setAction("NEW GAME", setupChess);
   for (let r = 0; r < 8; r++) {
     for (let c = 0; c < 8; c++) {
@@ -925,6 +1207,7 @@ function setupChess() {
   renderChessPieces();
   setCamera({ x: 0, y: 9.7, z: 10.8 }, { x: 0, y: .1, z: 0 });
   updateChessStatus();
+  set2DView(true);
 }
 function renderChessPieces() {
   for (const key of [...chessMeshes.keys()]) if (key.startsWith("p")) {
@@ -1070,10 +1353,94 @@ function simulateMove(board, from, move) {
   next[move.r][move.c] = { ...piece, moved: true, ...(piece.type === "pawn" && (move.r === 0 || move.r === 7) ? { type: "queen" } : {}) };
   return next;
 }
-function legalMoves(board, r, c) {
+function legalMoves(board, r, c, enPassant = chessEnPassant) {
   const piece = board[r][c];
   if (!piece) return [];
-  return pseudoMoves(board, r, c).filter(move => !isInCheck(simulateMove(board, { r, c }, move), piece.color));
+  return pseudoMoves(board, r, c, enPassant).filter(move => !isInCheck(simulateMove(board, { r, c }, move), piece.color));
+}
+function allLegalChessMoves(board, color, enPassant) {
+  const moves = [];
+  for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
+    if (board[r][c]?.color !== color) continue;
+    for (const move of legalMoves(board, r, c, enPassant)) moves.push({ from: { r, c }, move });
+  }
+  return moves;
+}
+function evaluateChessPosition(board) {
+  const value = { pawn: 100, knight: 320, bishop: 335, rook: 500, queen: 900, king: 20000 };
+  let score = 0;
+  for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
+    const piece = board[r][c];
+    if (!piece) continue;
+    const sign = piece.color === "white" ? 1 : -1;
+    const centerBonus = piece.type === "king" ? 0 : (3.5 - (Math.abs(3.5 - r) + Math.abs(3.5 - c)) / 2) * 5;
+    score += sign * (value[piece.type] + centerBonus);
+  }
+  return score;
+}
+function searchChess(board, enPassant, depth, color, alpha, beta, ply = 0) {
+  if (depth === 0) {
+    if (isInCheck(board, color)) {
+      if (!allLegalChessMoves(board, color, enPassant).length) {
+        return color === "white" ? -100000 + ply : 100000 - ply;
+      }
+      return evaluateChessPosition(board) + (color === "white" ? -60 : 60);
+    }
+    return evaluateChessPosition(board);
+  }
+  const moves = allLegalChessMoves(board, color, enPassant);
+  if (!moves.length) {
+    if (!isInCheck(board, color)) return 0;
+    return color === "white" ? -100000 + ply : 100000 - ply;
+  }
+  moves.sort((a, b) => Number(Boolean(board[b.move.r][b.move.c])) - Number(Boolean(board[a.move.r][a.move.c])));
+  const maximizing = color === "white";
+  let best = maximizing ? -Infinity : Infinity;
+  for (const { from, move } of moves) {
+    const piece = board[from.r][from.c];
+    const nextBoard = simulateMove(board, from, move);
+    const nextEnPassant = piece.type === "pawn" && move.double
+      ? { r: (from.r + move.r) / 2, c: from.c }
+      : null;
+    const value = searchChess(nextBoard, nextEnPassant, depth - 1, maximizing ? "black" : "white", alpha, beta, ply + 1);
+    best = maximizing ? Math.max(best, value) : Math.min(best, value);
+    if (maximizing) alpha = Math.max(alpha, best);
+    else beta = Math.min(beta, best);
+    if (beta <= alpha) break;
+  }
+  return best;
+}
+function chooseComputerChessMove() {
+  const moves = allLegalChessMoves(chessBoard, "black", chessEnPassant);
+  let bestMove = null;
+  let bestScore = Infinity;
+  for (const candidate of moves) {
+    const piece = chessBoard[candidate.from.r][candidate.from.c];
+    const board = simulateMove(chessBoard, candidate.from, candidate.move);
+    const enPassant = piece.type === "pawn" && candidate.move.double
+      ? { r: (candidate.from.r + candidate.move.r) / 2, c: candidate.from.c }
+      : null;
+    const score = searchChess(board, enPassant, 1, "white", -Infinity, Infinity, 1);
+    if (score < bestScore) {
+      bestScore = score;
+      bestMove = candidate;
+    }
+  }
+  return bestMove;
+}
+function scheduleComputerChessMove() {
+  if (chessAiThinking || chessOver || mode !== "chess" || chessTurn !== "black") return;
+  chessAiThinking = true;
+  chessAiTimer = setTimeout(() => {
+    if (chessOver || mode !== "chess" || chessTurn !== "black") {
+      chessAiThinking = false;
+      return;
+    }
+    const choice = chooseComputerChessMove();
+    chessAiThinking = false;
+    if (choice) applyChessMove(choice.from, choice.move);
+    else updateChessStatus();
+  }, 180);
 }
 function applyChessMove(from, move) {
   const piece = chessBoard[from.r][from.c];
@@ -1105,8 +1472,12 @@ function updateChessStatus() {
       updateHud("STALEMATE  /  IT'S A DRAW");
     }
   } else {
-    setStats([["TURN", chessTurn.toUpperCase(), true], ["STATUS", checked ? "CHECK!" : "IN PLAY"]]);
-    updateHud(`${chessTurn.toUpperCase()} TO MOVE${checked ? "  /  CHECK!" : ""}`);
+    const turnLabel = chessTurn === "white" ? "YOUR TURN" : "COMPUTER";
+    setStats([["TURN", turnLabel, true], ["STATUS", checked ? "CHECK!" : "IN PLAY"]]);
+    updateHud(chessTurn === "white"
+      ? `YOUR TURN${checked ? "  /  CHECK!" : ""}`
+      : `COMPUTER THINKING${checked ? "  /  CHECK!" : ""}`);
+    if (chessTurn === "black") scheduleComputerChessMove();
   }
 }
 function updateChessHighlights() {
@@ -1122,7 +1493,7 @@ function updateChessHighlights() {
   updateChessBoard2D();
 }
 function handleChessClick(row, col) {
-  if (chessOver) return;
+  if (chessOver || chessTurn !== "white" || chessAiThinking) return;
   const piece = chessBoard[row][col];
   if (chessSelection) {
     const move = chessTargets.find(m => m.r === row && m.c === col);
@@ -1163,12 +1534,22 @@ function onCanvasClick(event) {
   }
 }
 
+function onDefense2DClick(event) {
+  if (mode !== "defense" || !view2d) return;
+  const rect = defense2dEl.getBoundingClientRect();
+  const map = defenseMapTransform(rect.width, rect.height);
+  const x = (event.clientX - rect.left - map.x0) / map.scale - 12;
+  const z = 7 - (event.clientY - rect.top - map.y0) / map.scale;
+  buildTower({ x, z });
+}
+
 function resize() {
   const width = Math.max(1, stage.clientWidth);
   const height = Math.max(1, stage.clientHeight);
   renderer.setSize(width, height, false);
   camera.aspect = width / height;
   camera.updateProjectionMatrix();
+  drawDefense2D();
 }
 function animate() {
   requestAnimationFrame(animate);
@@ -1179,8 +1560,8 @@ function animate() {
       positions.array[i * 3 + 1] -= dt * (1.2 + (i % 4) * .24);
       positions.array[i * 3] += Math.sin(clock.elapsedTime + i) * dt * .12;
       if (positions.array[i * 3 + 1] < -.2) {
-        positions.array[i * 3 + 1] = 12;
-        positions.array[i * 3 + 2] = (Math.random() - .5) * 30;
+        positions.array[i * 3 + 1] = 18;
+        positions.array[i * 3 + 2] = (Math.random() - .5) * 48;
       }
     }
     positions.needsUpdate = true;
@@ -1192,7 +1573,9 @@ function animate() {
 
 document.querySelectorAll(".mode-tab").forEach(tab => tab.addEventListener("click", () => setMode(tab.dataset.mode)));
 restartButton.addEventListener("click", () => setMode(mode));
-chessViewToggle.addEventListener("click", () => setChessView(!chessView2d));
+viewToggle.addEventListener("click", () => set2DView(!view2d));
+defense2dEl.addEventListener("click", onDefense2DClick);
+fpsReload.addEventListener("click", startFpsReload);
 musicToggle.addEventListener("click", () => musicPlaying ? stopCarols() : startCarols());
 function syncFullscreenControls() {
   const isFullscreen = document.fullscreenElement === stage || stage.classList.contains("css-fullscreen");
@@ -1249,6 +1632,10 @@ document.addEventListener("mousemove", event => {
 });
 document.addEventListener("keydown", event => {
   if (event.code === "Escape" && stage.classList.contains("css-fullscreen")) exitGameFullscreen();
+  if (mode === "fps" && event.code === "KeyR") {
+    event.preventDefault();
+    startFpsReload();
+  }
   keys.add(event.code);
   if (mode === "fps" && ["KeyW", "KeyA", "KeyS", "KeyD", "Space"].includes(event.code)) event.preventDefault();
 });

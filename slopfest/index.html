@@ -37,7 +37,7 @@
         <div class="panel-tools">
           <div class="stats" id="stats" aria-live="polite"></div>
           <div class="tool-buttons">
-            <button class="tool-button" id="chess-view-toggle" type="button" hidden>2D BOARD</button>
+            <button class="tool-button" id="view-toggle" type="button" hidden>2D VIEW</button>
             <button class="tool-button" id="fullscreen-button" type="button">⛶ FULLSCREEN</button>
             <button class="tool-button" id="music-toggle" type="button" aria-pressed="false">♫ PLAY CAROLS</button>
           </div>
@@ -47,7 +47,18 @@
         <div class="loading" id="loading">PREPARING THE NORTH POLE<span>✦ ✦ ✦</span></div>
         <div class="crosshair" id="crosshair"><i></i><b></b></div>
         <div class="stage-hud" id="stage-hud"></div>
+        <div class="fps-hud" id="fps-hud" hidden>
+          <div class="fps-hud-heading"><span>HEALTH</span><strong id="fps-health-value">100%</strong><span class="fps-wave" id="fps-wave-label">WAVE 1</span></div>
+          <div class="fps-health-track"><span id="fps-health-fill"></span></div>
+          <div class="fps-hud-controls">
+            <span id="fps-wave-progress">READY FOR WAVE 1</span>
+            <span id="fps-ammo">8 / 56</span>
+            <button class="fps-reload" id="fps-reload" type="button">RELOAD [R]</button>
+          </div>
+          <div class="fps-reload-track"><span id="fps-reload-fill"></span></div>
+        </div>
         <div class="toast" id="toast" aria-live="polite"></div>
+        <canvas id="defense-2d" aria-label="Top-down Frost Fortress map" hidden></canvas>
         <div class="chess-2d" id="chess-2d" role="grid" aria-label="Chess board" hidden></div>
         <button class="fullscreen-exit" id="fullscreen-exit" type="button" hidden>EXIT FULLSCREEN ×</button>
       </div>
@@ -58,6 +69,14 @@
           <button class="primary-button" id="main-action">START WAVE <span>→</span></button>
         </div>
       </div>
+    </section>
+
+    <section class="social-link" aria-label="TikTok">
+      <div>
+        <span class="social-kicker">MORE NORTH POLE NONSENSE</span>
+        <h2>Catch us on TikTok</h2>
+      </div>
+      <a href="https://www.tiktok.com/" target="_blank" rel="noopener noreferrer">OPEN TIKTOK <span>↗</span></a>
     </section>
 
     <footer class="footer"><span>MADE AT THE NORTH POLE WITH QUESTIONABLE AMOUNTS OF COCOA</span><span>© SANTA’S WORKSHOP · EST. 280 AD</span></footer>
