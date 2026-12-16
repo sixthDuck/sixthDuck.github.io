@@ -65,7 +65,9 @@ let musicNextTime = 0;
 let musicStep = 0;
 let musicMelody = [];
 let musicPlaying = false;
+let musicStarting = false;
 let chessView2d = false;
+let typedSecret = "";
 const keys = new Set();
 const mouse = { locked: false, yaw: Math.PI, pitch: 0 };
 
@@ -526,12 +528,14 @@ function getAudioContext() {
   const AudioContextType = window.AudioContext || window.webkitAudioContext;
   if (!AudioContextType) return null;
   audioContext ||= new AudioContextType();
-  if (audioContext.state === "suspended") audioContext.resume();
   return audioContext;
 }
 function playShotSound() {
   const context = getAudioContext();
   if (!context) return;
+  if (context.state === "suspended") {
+    context.resume().catch(error => console.error("Could not resume shot audio:", error));
+  }
   const now = context.currentTime;
   const noise = context.createBuffer(1, Math.floor(context.sampleRate * .13), context.sampleRate);
   const samples = noise.getChannelData(0);
@@ -652,8 +656,8 @@ function playMusicTone(frequency, start, duration, volume, type = "sine") {
 }
 function scheduleCarols() {
   if (!musicPlaying) return;
-  const context = getAudioContext();
-  if (!context || !musicGain) return;
+  const context = audioContext;
+  if (!context || context.state !== "running" || !musicGain) return;
   while (musicNextTime < context.currentTime + .32) {
     const step = musicStep % 16;
     const frequency = musicMelody[step];
@@ -671,11 +675,25 @@ function scheduleCarols() {
     if (step === 15) musicMelody = makeCarolsMelody();
   }
 }
-function startCarols() {
-  const context = getAudioContext();
-  if (!context) {
-    toast("Audio is not available in this browser.");
+async function startCarols() {
+  if (musicStarting) return;
+  musicStarting = true;
+  musicToggle.disabled = true;
+  let context;
+  try {
+    context = getAudioContext();
+    if (!context) {
+      toast("Audio is not available in this browser.");
+      return;
+    }
+    if (context.state !== "running") await context.resume();
+  } catch (error) {
+    console.error("Could not start holiday music:", error);
+    toast("Audio could not start. Check your browser sound settings.");
     return;
+  } finally {
+    musicStarting = false;
+    musicToggle.disabled = false;
   }
   clearTimeout(musicStopTimer);
   musicGain?.disconnect();
@@ -1140,20 +1158,45 @@ document.querySelectorAll(".mode-tab").forEach(tab => tab.addEventListener("clic
 restartButton.addEventListener("click", () => setMode(mode));
 chessViewToggle.addEventListener("click", () => setChessView(!chessView2d));
 musicToggle.addEventListener("click", () => musicPlaying ? stopCarols() : startCarols());
-fullscreenButton.addEventListener("click", async () => {
-  try {
-    if (document.fullscreenElement === stage) await document.exitFullscreen();
-    else if (stage.requestFullscreen) await stage.requestFullscreen();
-    else toast("Fullscreen is not supported in this browser.");
-  } catch {
-    toast("Fullscreen permission was denied.");
-  }
-});
-fullscreenExit.addEventListener("click", () => document.exitFullscreen());
-document.addEventListener("fullscreenchange", () => {
-  const isFullscreen = document.fullscreenElement === stage;
+function syncFullscreenControls() {
+  const isFullscreen = document.fullscreenElement === stage || stage.classList.contains("css-fullscreen");
   fullscreenExit.hidden = !isFullscreen;
   fullscreenButton.textContent = isFullscreen ? "EXIT FULLSCREEN" : "⛶ FULLSCREEN";
+  if (isFullscreen) requestAnimationFrame(resize);
+}
+function enterCssFullscreen() {
+  stage.classList.add("css-fullscreen");
+  syncFullscreenControls();
+  toast("Expanded game view enabled. Press Escape to return.");
+}
+function exitGameFullscreen() {
+  if (document.fullscreenElement === stage) {
+    document.exitFullscreen().catch(() => toast("Use Escape to leave fullscreen."));
+    return;
+  }
+  stage.classList.remove("css-fullscreen");
+  syncFullscreenControls();
+  resize();
+}
+fullscreenButton.addEventListener("click", async () => {
+  if (document.fullscreenElement === stage || stage.classList.contains("css-fullscreen")) {
+    exitGameFullscreen();
+    return;
+  }
+  if (!stage.requestFullscreen) {
+    enterCssFullscreen();
+    return;
+  }
+  try {
+    await stage.requestFullscreen();
+  } catch {
+    enterCssFullscreen();
+  }
+});
+fullscreenExit.addEventListener("click", exitGameFullscreen);
+document.addEventListener("fullscreenchange", () => {
+  if (document.fullscreenElement === stage) stage.classList.remove("css-fullscreen");
+  syncFullscreenControls();
 });
 renderer.domElement.addEventListener("click", onCanvasClick);
 document.addEventListener("pointerlockchange", () => {
@@ -1169,6 +1212,19 @@ document.addEventListener("mousemove", event => {
   mouse.pitch = THREE.MathUtils.clamp(mouse.pitch - event.movementY * .002, -1.25, 1.25);
 });
 document.addEventListener("keydown", event => {
+  if (event.code === "Escape" && stage.classList.contains("css-fullscreen")) exitGameFullscreen();
+  if (!document.querySelector(".featured-photo").hidden) {
+    typedSecret = "";
+  } else if (event.key.length === 1 && /^[a-z]$/i.test(event.key)) {
+    typedSecret = (typedSecret + event.key.toLowerCase()).slice(-5);
+    if (typedSecret === "roger") {
+      document.querySelectorAll(".secret-photo").forEach(photo => { photo.hidden = false; });
+      toast("Field report unlocked!");
+      typedSecret = "";
+    }
+  } else {
+    typedSecret = "";
+  }
   keys.add(event.code);
   if (mode === "fps" && ["KeyW", "KeyA", "KeyS", "KeyD", "Space"].includes(event.code)) event.preventDefault();
 });

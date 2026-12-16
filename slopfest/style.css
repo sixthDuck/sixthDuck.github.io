@@ -69,6 +69,8 @@ h1 em { color: var(--red); font-family: "Playfair Display", serif; letter-spacin
 .game-stage canvas { display: block; width: 100%; height: 100%; outline: none; }
 .game-stage:fullscreen { width: 100vw; height: 100vh; border: 0; border-radius: 0; }
 .game-stage:fullscreen canvas { width: 100%; height: 100%; }
+.game-stage.css-fullscreen { position: fixed; z-index: 9998; inset: 0; width: 100vw; height: 100vh; height: 100dvh; border: 0; border-radius: 0; }
+.game-stage.css-fullscreen canvas { width: 100%; height: 100%; }
 .fullscreen-exit { position: absolute; z-index: 5; top: 12px; right: 12px; padding: 9px 12px; border: 1px solid #ffffff55; border-radius: 3px; background: #142431d9; color: white; cursor: pointer; font: 9px "DM Mono", monospace; }
 .fullscreen-exit[hidden] { display: none; }
 .stage-photo { position: absolute; z-index: 2; right: 14px; bottom: 12px; width: clamp(90px, 17%, 140px); margin: 0; padding: 4px 4px 17px; background: #f3efe3; box-shadow: 0 5px 16px #07111a99; color: #39434a; transform: rotate(3deg); pointer-events: none; }
