@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101b28">
+  <link rel="icon" href="data:,">
+  <title>Slopfest — North Pole Under Siege</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <a class="brand" href="./" aria-label="Slopfest home">
+        <span class="brand-mark">❄</span>
+        <span>SLOPFEST <small>HOLIDAY DEFENSE DIVISION</small></span>
+      </a>
+      <div class="season"><span class="live-dot"></span> NORTH POLE // DEC 24</div>
+    </header>
+
+    <section class="intro">
+      <div class="eyebrow"><span>OPERATION: MERRY MAYHEM</span><i></i> CLASSIFIED</div>
+      <h1>The North Pole<br><em>is under siege.</em></h1>
+      <p>Pick up a peppermint blaster, build the defenses, or settle the score the old-fashioned way. Santa’s counting on you.</p>
+      <div class="mission-line"><span>✦</span> THREE WAYS TO SAVE CHRISTMAS <span>✦</span></div>
+    </section>
+
+    <nav class="mode-nav" aria-label="Game mode">
+      <button class="mode-tab active" data-mode="defense"><span class="tab-icon">⌂</span><span><b>FROST FORTRESS</b><small>TOWER DEFENSE</small></span><span class="tab-arrow">↗</span></button>
+      <button class="mode-tab" data-mode="fps"><span class="tab-icon">✳</span><span><b>BLIZZARD BLASTER</b><small>FIRST-PERSON ACTION</small></span><span class="tab-arrow">↗</span></button>
+      <button class="mode-tab" data-mode="chess"><span class="tab-icon">♞</span><span><b>CHECKMATE & MISTLETOE</b><small>HOLIDAY CHESS</small></span><span class="tab-arrow">↗</span></button>
+    </nav>
+
+    <section class="game-panel">
+      <div class="panel-top">
+        <div class="mode-title"><span class="mode-kicker" id="mode-kicker">DEFENSE SIMULATOR</span><h2 id="mode-title">Frost Fortress</h2></div>
+        <div class="stats" id="stats" aria-live="polite"></div>
+      </div>
+      <div class="game-stage" id="stage">
+        <div class="loading" id="loading">PREPARING THE NORTH POLE<span>✦ ✦ ✦</span></div>
+        <div class="crosshair" id="crosshair"><i></i><b></b></div>
+        <div class="stage-hud" id="stage-hud"></div>
+        <div class="toast" id="toast" aria-live="polite"></div>
+      </div>
+      <div class="game-footer">
+        <p id="instructions">Click an empty snowy tile to place a peppermint turret. Keep the gift lane clear!</p>
+        <div class="actions">
+          <button class="secondary-button" id="restart">↻ <span>RESET</span></button>
+          <button class="primary-button" id="main-action">START WAVE <span>→</span></button>
+        </div>
+      </div>
+    </section>
+
+    <footer class="footer"><span>MADE AT THE NORTH POLE WITH QUESTIONABLE AMOUNTS OF COCOA</span><span>© SANTA’S WORKSHOP · EST. 280 AD</span></footer>
+  </main>
+  <script type="module" src="./game.js"></script>
+</body>
+</html>
